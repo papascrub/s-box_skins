@@ -123,8 +123,57 @@ def hatchet_glacier(d, seed=14):
     col = col*(0.62 + 0.38*d['fdet'][:, None]) + gloss(d, 0.18)*head[:, None]
     return grade(col, 0.94, 0.0)
 
+def hatchet_magma(d, seed=4):
+    """the Magma Pick Axe's style on the hatchet: black forged head with lava cracks, the cutting edge white-hot,
+    charred handle with embers just under the head"""
+    P = d['fP']; n = len(P); isl = d['fisl']
+    tex = d['tex'].reshape(-1, 3)[d['idx']].astype(np.float32)
+    head = isl == 2; handle = np.isin(isl, [1, 3, 4])
+    Pn = P3(d, 0.05)
+    edgeheat = sstep(0.09, 0.15, P[:, 1])                          # toward the cutting edge
+    iron = black_metal(d, (24, 22, 22))*(0.85 + 0.3*fbm3(Pn*4, 3, seed))[:, None]
+    cr = np.clip(cracks(Pn, 2.2, seed + 1, 0.020) + 0.5*cracks(Pn, 4.5, seed + 2, 0.014), 0, 1)
+    glowc = np.clip(cr*(0.55 + 0.45*edgeheat) + edgeheat**1.5*0.9, 0, 1)
+    heat = ramp(np.clip(glowc*(0.6 + 0.4*edgeheat) + 0.35*edgeheat**2, 0, 0.86),
+                [0, 0.25, 0.5, 0.75, 1], [[60, 8, 2], [170, 30, 4], [236, 92, 12], [255, 170, 50], [255, 230, 150]])
+    hc = iron*(1 - glowc[:, None]) + heat*glowc[:, None]
+    hc += np.array([150, 30, 4], np.float32)*(0.25*edgeheat*(1 - glowc))[:, None]
+    char = tex*np.array([0.30, 0.25, 0.22], np.float32)
+    L = tex.mean(1); med = np.median(L[handle]) if handle.any() else 100
+    char = char + np.clip(L - med, 0, 60)[:, None]*np.array([0.5, 0.35, 0.25])
+    zt = np.clip((P[:, 2] - 0.05)/0.30, 0, 1)                      # 0 bottom of the handle .. 1 under the head
+    ec = cracks(Pn, 3.0, seed + 3, 0.016)*sstep(0.72, 1.0, zt)
+    wc = char*(1 - ec[:, None]) + np.array([235, 100, 18], np.float32)*ec[:, None]
+    col = np.where(head[:, None], hc, np.where(handle[:, None], wc, black_metal(d, (30, 30, 32))))
+    return col*(0.6 + 0.4*d['fdet'][:, None])
+
+def pickaxe_damascus(d, seed=6):
+    """the Damascus Hatchet's style on the pick axe: folded-steel head, polished bright points, charred handle,
+    dark iron band"""
+    P = d['fP']; n = len(P); isl = d['fisl']
+    tex = d['tex'].reshape(-1, 3)[d['idx']].astype(np.float32)
+    head = np.isin(isl, [2, 3, 5]); handle = np.isin(isl, [1, 6]); band = isl == 4
+    Pn = P3(d, 0.05)
+    w = fbm3(Pn*2.2, 3, seed) - 0.5
+    ax = np.abs(P[:, 0])
+    lay = (ax*1.0 + P[:, 2]*0.6)/0.008 + w*7 + 3*np.sin(P[:, 2]/0.012 + w*4)    # layers along each arm
+    lines = 1 - sstep(0.08, 0.22, np.abs(np.mod(lay, 1.0) - 0.5))
+    steel = np.array([150, 152, 156], np.float32)*(0.88 + 0.16*fbm3(Pn*6, 2, seed + 1))[:, None]
+    dam = steel*(1 - 0.55*lines[:, None])
+    tip = sstep(0.25, 0.30, ax)                                    # polished points
+    bevel = np.array([212, 214, 218], np.float32)*(0.9 + 0.1*fbm3(Pn*3, 2, seed + 2))[:, None]
+    hc = dam*(1 - tip[:, None]) + bevel*tip[:, None]
+    hc = hc*(1 - 0.30*(isl == 3)[:, None])                          # the collar around the handle a little darker
+    hc = hc + edges(d)[:, None]*40
+    L = tex.mean(1); med = np.median(L[handle]) if handle.any() else 100
+    char = tex*np.array([0.26, 0.21, 0.18], np.float32) + np.clip(L - med, 0, 70)[:, None]*np.array([0.55, 0.40, 0.28])
+    col = np.where(head[:, None], hc, np.where(handle[:, None], char, black_metal(d, (34, 34, 36))))
+    col = col*(0.6 + 0.4*d['fdet'][:, None]) + gloss(d, 0.15)*head[:, None]
+    return grade(col, 0.94, 0.0)
+
 if __name__ == '__main__':
     kind, out = sys.argv[1], sys.argv[2]
-    fn = {'pickaxe': pickaxe, 'hatchet': hatchet, 'pickaxe_amethyst': pickaxe_amethyst, 'hatchet_glacier': hatchet_glacier}[kind]
+    fn = {'pickaxe': pickaxe, 'hatchet': hatchet, 'pickaxe_amethyst': pickaxe_amethyst, 'hatchet_glacier': hatchet_glacier,
+          'hatchet_magma': hatchet_magma, 'pickaxe_damascus': pickaxe_damascus}[kind]
     d = prep(kind.split('_')[0])
     finish(d, fn(d), keep_original=False).save(out); print(out)
