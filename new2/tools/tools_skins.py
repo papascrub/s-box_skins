@@ -63,7 +63,68 @@ def hatchet(d, seed=6):
     col = col*(0.6 + 0.4*d['fdet'][:, None]) + gloss(d, 0.15)*head[:, None]
     return grade(col, 0.94, 0.0)
 
+def pickaxe_amethyst(d, seed=12):
+    """head of purple crystal (3D Voronoi points, each lit by its angle around its centre), black ebony handle,
+    silver band"""
+    from scipy.spatial import cKDTree
+    P, N = d['fP'], d['fN']; n = len(P); isl = d['fisl']
+    tex = d['tex'].reshape(-1, 3)[d['idx']].astype(np.float32)
+    head = np.isin(isl, [2, 3, 5]); handle = np.isin(isl, [1, 6]); band = isl == 4
+    rng = np.random.default_rng(seed)
+    hi = np.where(head)[0]
+    sites = P[hi][rng.choice(len(hi), size=len(hi)//1500, replace=False)]
+    dist, cid = cKDTree(sites).query(P[hi], k=2)
+    c = sites[cid[:, 0]]; dv = P[hi] - c
+    th = np.arctan2(dv[:, 2], dv[:, 0] + dv[:, 1])
+    tone = rng.uniform(0, 1, len(sites))[cid[:, 0]]
+    R = np.median(dist[:, 0])*2
+    lum = 0.5 + 0.38*np.cos(th - 2.3) + 0.3*(tone - 0.5) + 0.25*np.clip(1 - dist[:, 0]/R, 0, 1)
+    seam = 1 - sstep(0.0, R*0.12, dist[:, 1] - dist[:, 0])
+    t = np.clip(lum, 0, 1.2)[:, None]
+    deep = np.array([40, 10, 70]); mid = np.array([118, 46, 168]); hi_c = np.array([222, 180, 250])
+    cry = np.where(t < 0.6, deep + (mid - deep)*(t/0.6), mid + (hi_c - mid)*np.clip((t - 0.6)/0.6, 0, 1))
+    cry = cry*(1 - 0.55*seam[:, None])
+    ax = np.abs(P[hi, 0]); tip = sstep(0.24, 0.31, ax)               # points: clear pale quartz tips
+    cry = cry*(1 - tip[:, None]) + np.array([235, 225, 245])*tip[:, None]
+    col = np.zeros((n, 3), np.float32)
+    col[hi] = cry
+    L = tex.mean(1); med = np.median(L[handle]) if handle.any() else 100
+    ebony = tex*np.array([0.20, 0.17, 0.18], np.float32) + np.clip(L - med, 0, 70)[:, None]*np.array([0.35, 0.28, 0.32])
+    col[handle] = ebony[handle]
+    nn = N/np.maximum(np.linalg.norm(N, axis=1), 1e-9)[:, None]
+    silver = ramp(np.clip(0.55 + 0.4*nn[:, 2] + 0.2*edges(d), 0, 1), [0, 0.5, 1], [[70, 72, 78], [170, 172, 180], [240, 240, 246]])
+    col[band] = silver[band]
+    col = col*(0.62 + 0.38*d['fdet'][:, None]) + gloss(d, 0.12)
+    return grade(col, 0.95, 0.0)
+
+def hatchet_glacier(d, seed=14):
+    """an ice-forged head: deep blue at the poll fading to pale frosted ice at the edge, white fractures, frost on the
+    edges; a pale frost-bitten handle"""
+    P = d['fP']; n = len(P); isl = d['fisl']
+    tex = d['tex'].reshape(-1, 3)[d['idx']].astype(np.float32)
+    head = isl == 2; handle = np.isin(isl, [1, 3, 4])
+    Pn = P3(d, 0.05)
+    t = np.clip((P[:, 1] + 0.044)/0.196, 0, 1)                      # 0 poll .. 1 cutting edge
+    depth = np.clip(t*0.9 + 0.35*(fbm3(Pn*2.5, 3, seed) - 0.5), 0, 1)
+    ice = ramp(depth, [0, 0.4, 0.75, 1], [[22, 60, 120], [70, 140, 200], [160, 210, 236], [235, 246, 252]])
+    fr = cracks(Pn, 2.6, seed + 1, 0.012)*sstep(0.35, 0.55, fbm3(Pn*1.2, 2, seed + 2))
+    ice = ice*(1 - fr[:, None]) + np.array([245, 250, 255])*fr[:, None]
+    e = edges(d)
+    ice = ice + e[:, None]*np.array([70, 70, 60])                    # frosted edges
+    sp = sstep(0.78, 0.9, fbm3(Pn*18, 2, seed + 3))                  # frost crystals
+    ice = ice*(1 - 0.5*sp[:, None]) + 240*0.5*sp[:, None]
+    L = tex.mean(1); med = np.median(L[handle]) if handle.any() else 100
+    wood = np.clip((L - med)/60, -1, 1)
+    pale = np.array([150, 160, 170], np.float32)*(1 + 0.35*wood)[:, None]
+    frost = sstep(0.30, 0.36, P[:, 2]) * 0 + sstep(0.26, 0.34, P[:, 2])   # frost creeping down from the head
+    frost = np.clip(frost + 0.4*sstep(0.6, 0.8, fbm3(Pn*4, 3, seed + 4))*sstep(0.15, 0.3, P[:, 2]), 0, 1)
+    hcol = pale*(1 - 0.6*frost[:, None]) + np.array([232, 242, 250])*0.6*frost[:, None]
+    col = np.where(head[:, None], ice, np.where(handle[:, None], hcol, black_metal(d, (30, 30, 32))))
+    col = col*(0.62 + 0.38*d['fdet'][:, None]) + gloss(d, 0.18)*head[:, None]
+    return grade(col, 0.94, 0.0)
+
 if __name__ == '__main__':
     kind, out = sys.argv[1], sys.argv[2]
-    d = prep(kind)
-    finish(d, {'pickaxe': pickaxe, 'hatchet': hatchet}[kind](d), keep_original=False).save(out); print(out)
+    fn = {'pickaxe': pickaxe, 'hatchet': hatchet, 'pickaxe_amethyst': pickaxe_amethyst, 'hatchet_glacier': hatchet_glacier}[kind]
+    d = prep(kind.split('_')[0])
+    finish(d, fn(d), keep_original=False).save(out); print(out)
