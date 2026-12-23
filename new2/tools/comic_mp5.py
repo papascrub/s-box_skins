@@ -2,7 +2,7 @@
 # usage: comic_mp5.py <out.png>
 import sys; sys.path.insert(0,'/home/claude/render')
 from ideas import *
-FONT=sys.argv[2] if len(sys.argv)>2 else '/usr/share/fonts/truetype/google-fonts/ofl/anton/Anton-Regular.ttf'
+FONT='/home/claude/render/Bangers.ttf'
 RED=np.array([222,34,32.]);YEL=np.array([250,196,26.]);PAP=np.array([238,228,200.]);INK=np.array([16,14,18.])
 def clean(d,m,px):
     """drop ink specks (and pinholes) smaller than px texels"""
@@ -22,11 +22,11 @@ def burst(d):
         c.polygon(p,fill=col)
     ink=tuple(int(v) for v in INK)+(255,)
     star(W*.43,H*.50,ink); star(W*.405,H*.435,(250,196,26,255)); star(W*.35,H*.355,(250,240,214,255))
-    f=ImageFont.truetype(FONT,int(H*.46)); T='BLAM!'; ws=[c.textlength(t,font=f)*1.5+H*.035 for t in T]; x=cx-sum(ws)/2
+    f=ImageFont.truetype(FONT,int(H*.56)); T='BLAM!'; ws=[c.textlength(t,font=f)*1.18+H*.03 for t in T]; x=cx-sum(ws)/2
     for i,t in enumerate(T):
         g=Image.new('RGBA',(int(H*.9),int(H*.9)),(0,0,0,0)); q=ImageDraw.Draw(g); o=int(H*.45); st=int(H*.034)
         q.text((o+st*.9,o+st*.9),t,font=f,anchor='mm',fill=ink,stroke_width=st,stroke_fill=ink); q.text((o,o),t,font=f,anchor='mm',fill=(222,34,32,255),stroke_width=st,stroke_fill=ink)
-        g=g.resize((int(g.width*1.5),g.height),Image.BICUBIC); ow=int(o*1.5); g=g.rotate([7,-4,5,-6,-9][i],resample=Image.BICUBIC); im.alpha_composite(g,(int(max(0,x+ws[i]/2-ow)),int(max(0,cy-o+[-6,8,-8,6,-4][i]*H/300)))) ; x+=ws[i]
+        g=g.resize((int(g.width*1.18),g.height),Image.BICUBIC); ow=int(o*1.18); g=g.rotate([7,-4,5,-6,-9][i],resample=Image.BICUBIC); im.alpha_composite(g,(int(max(0,x+ws[i]/2-ow)),int(max(0,cy-o+[-6,8,-8,6,-4][i]*H/300)))) ; x+=ws[i]
     a=np.asarray(im.filter(ImageFilter.GaussianBlur(s*.00025)),np.float32)
     v=np.clip((z1-P[:,2])*s,0,H-1).astype(int); u=np.clip((P[:,1]-y0)*s,0,W-1).astype(int)
     R=k2&(n[:,0]>.45); Lf=k2&(n[:,0]<-.45); out[R]=a[v[R],u[R]]; b=a
