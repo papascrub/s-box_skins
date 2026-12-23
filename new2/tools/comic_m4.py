@@ -4,7 +4,7 @@ from ideas import *
 from comic_mp5 import clean,RED,YEL,PAP,INK
 import os
 FONT=os.environ.get('FONT') or '/home/claude/render/Bangers.ttf'   # Bangers (OFL), npm @fontsource/bangers
-def burst(d,T,cy,cz,w,h,isl,rot=0,fs=.50,wide=1.35):
+def burst(d,T,cy,cz,w,h,isl,rot=0,fs=.50,wide=1.35,xmid=None):
     """starburst + word centred at (cy,cz) metres on both sides of the given parts; rot in degrees, as seen from the right"""
     P=d['fP'];n=nn_(d);s=11000; W,H=int(w*s),int(h*s); out=np.zeros((len(P),4),np.float32); ink=tuple(int(v) for v in INK)+(255,)
     im=Image.new('RGBA',(W,H),(0,0,0,0)); c=ImageDraw.Draw(im)
@@ -22,7 +22,9 @@ def burst(d,T,cy,cz,w,h,isl,rot=0,fs=.50,wide=1.35):
         L=Image.new('RGBA',(W,H),(0,0,0,0)); L.paste(g,(int(x+ws[i]/2-o*wide),int(H/2-o+[2,-3,2][i%3]*H/100))); im.alpha_composite(L); x+=ws[i]
     a=np.asarray(im.filter(ImageFilter.GaussianBlur(s*.00025)),np.float32); on=np.isin(d['fisl'],list(isl)); r=np.radians(rot)
     dy,dz=P[:,1]-cy,P[:,2]-cz; u=dy*np.cos(r)-dz*np.sin(r); v=-(dy*np.sin(r)+dz*np.cos(r))       # along / down the word
-    for m,sg in((on&(n[:,0]>.45),1),(on&(n[:,0]<-.45),-1)):
+    A_,B_=on&(n[:,0]>.45),on&(n[:,0]<-.45)
+    if xmid is not None: A_,B_=on&(P[:,0]>xmid)&(np.abs(n[:,2])<.72),on&(P[:,0]<=xmid)&(np.abs(n[:,2])<.72)     # include groove walls
+    for m,sg in((A_,1),(B_,-1)):
         X=((sg*u+w/2)*s).astype(int); Y=((v+h/2)*s).astype(int); k=m&(X>=0)&(X<W)&(Y>=0)&(Y<H); out[k]=a[Y[k],X[k]]
     return out
 def comic(d,where):
