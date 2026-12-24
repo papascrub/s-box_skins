@@ -6,6 +6,8 @@
 import sys; sys.path.insert(0, '/home/claude/render')
 from ns import *
 from gold import edges
+from PIL import Image, ImageDraw
+BLACK_SIGHTS = '--black-sights' in sys.argv
 RX = [0.00, 0.28, 0.52, 0.74, 0.92, 1.12]
 RC = [[38, 19, 2], [104, 58, 7], [184, 120, 20], [230, 166, 42], [250, 204, 88], [255, 238, 172]]
 SIGHTS = {33, 40, 62, 72, 78, 75, 76}
@@ -40,8 +42,14 @@ def gold(d):
     env *= 1 - 0.20*back*(1 - gw)
     col = ramp(np.clip(env, 0.06, 1.12), RX, RC)
     col = grade(col, 0.86, 0.0)
-    s = np.isin(isl, list(SIGHTS)); col[s] = black_metal(d, (26, 24, 22))[s]
-    mark = np.isin(isl, [55, 67]) ; col[mark] = np.array([238, 236, 226])*np.clip(d['fdet'], .85, 1.1)[mark][:, None]
+    # v2 (user, 2026-12-23): sights gold like the rest, and the front post keeps the stock texture's arrow, in black
+    if BLACK_SIGHTS: s = np.isin(isl, list(SIGHTS | {67})); col[s] = black_metal(d, (26, 24, 22))[s]
+    else: s = np.isin(isl, [33]); col[s] *= 0.72                       # rear sight one shade deeper, so the notch reads against the slide
+    mk = isl == 55; k = 8; A = Image.new('L', (60*k, 90*k), 0); c = ImageDraw.Draw(A); q = lambda *p: [((x-255)*k, (y-550)*k) for x, y in p]
+    c.polygon(q((281, 557.5), (297, 583), (265, 583)), fill=255); c.ellipse(q((274.5, 576), (287.5, 590)), fill=0)
+    A = np.asarray(A.resize((60, 90), Image.LANCZOS), np.float32)/255; m = np.zeros(d['L'].shape, np.float32); m[550:640, 255:315] = A
+    ar = m.ravel()[d['idx']][:, None]; post = np.array([236, 182, 62.])      # plain bright gold behind the arrow
+    col[mk] = (post*(1 - ar) + np.array([12, 10, 8.])*ar)[mk]
     return col
 if __name__ == '__main__':
     d = prep('p250'); finish(d, gold(d), keep_original=False).save(sys.argv[1])
