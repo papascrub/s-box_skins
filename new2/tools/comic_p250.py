@@ -25,6 +25,11 @@ def comic(d):
     under=sstep(.45,.7,-n[:,2]); hatch=sstep(.35,.45,np.abs(((P[:,1]+P[:,2])/(.0055*q))%1-.5)*2)
     sg=blur(unflat(d,gr),.8).ravel()[d['idx']]; gr=np.where(R_&fld,np.clip(sg*1.5-.2,0,1),gr)
     ink=np.clip(np.maximum(np.maximum(e,gr),under*(.45+.55*hatch)),0,1)[:,None]; col=col*(1-ink)+INK*ink
-    sm=(d['fsmall']&~yel)|sights; col[sm]=black_metal(d,(24,22,26))[sm]; mk=I(55,67); col[mk]=[238,236,226]
+    sm=(d['fsmall']&~yel)|sights; col[sm]=black_metal(d,(24,22,26))[sm]; base67=I(67); col[base67]=black_metal(d,(24,22,26))[base67]
+    # front sight post: off-white, with the stock texture's arrow kept, in black (the ADS aiming mark; user 2026-12-23)
+    mk=I(55); k=8; A=Image.new('L',(60*k,90*k),0); c=ImageDraw.Draw(A); q_=lambda *p:[((x-255)*k,(y-550)*k) for x,y in p]
+    c.polygon(q_((281,557.5),(297,583),(265,583)),fill=255); c.ellipse(q_((274.5,576),(287.5,590)),fill=0)
+    A=np.asarray(A.resize((60,90),Image.LANCZOS),np.float32)/255; M_=np.zeros(d['L'].shape,np.float32); M_[550:640,255:315]=A; ar=M_.ravel()[d['idx']][:,None]
+    col[mk]=(np.array([238,236,226.])*(1-ar)+INK*ar)[mk]
     return grade(col,.88,.02)
 if __name__=='__main__': d=prep('p250'); finish(d,comic(d),keep_original=False).save(sys.argv[1])
