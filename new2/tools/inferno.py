@@ -11,13 +11,19 @@ FIRE_X = [0.00, 0.18, 0.40, 0.65, 0.85, 1.00]
 FIRE_C = [[70, 6, 2], [150, 18, 4], [215, 52, 8], [246, 122, 18], [255, 196, 64], [255, 236, 160]]
 
 def inferno(d, seed=5, line=0.70, phase=None, rise=0.9, cache=None):
+    # cache: a dict shared by all frames of one animation (same gun and seed). What does not move is then worked out once.
+    def once(name, make):
+        if cache is None: return make()
+        key = (name, seed)
+        if key not in cache: cache[key] = make()
+        return cache[key]
     P, N = d['fP'], d['fN']; n = len(P); S = d['S']
     nn = N/np.maximum(np.linalg.norm(N, axis=1), 1e-9)[:, None]
     lo, hi = np.array(d['lo']), np.array(d['hi'])
     h = (P[:, 2] - lo[2])/(hi[2] - lo[2])                       # 0 bottom .. 1 top of the gun
     # flame field: coordinates stretched upward (tall tongues), warped sideways
     Q = np.stack([P[:, 0], P[:, 1], P[:, 2]], 1)/(0.05*S)
-    W = np.stack([fbm3(Q*0.9, 3, seed + 1), fbm3(Q*0.9, 3, seed + 2), fbm3(Q*0.9, 3, seed + 3)], 1) - 0.5
+    W = once('warp', lambda: np.stack([fbm3(Q*0.9, 3, seed + 1), fbm3(Q*0.9, 3, seed + 2), fbm3(Q*0.9, 3, seed + 3)], 1) - 0.5)
     Qs = Q + W*np.array([0.6, 1.6, 0.6])
     T = np.stack([Qs[:, 0]*1.2, Qs[:, 1]*2.2, Qs[:, 2]*0.45], 1)
     if phase is None:
@@ -38,11 +44,10 @@ def inferno(d, seed=5, line=0.70, phase=None, rise=0.9, cache=None):
     col_fire = ramp(heat, FIRE_X, FIRE_C)
     # charred metal: black with soot variation, a few glowing ember cracks
     Pn = P3(d, 0.05)
-    base = black_metal(d, (20, 18, 18))*(0.85 + 0.3*fbm3(Pn*3, 3, seed + 6))[:, None]
-    cr = np.abs(fbm3(Pn*5, 4, seed + 7) - 0.5)
-    crack = (1 - sstep(0.008, 0.025, cr))*sstep(0.45, 0.65, fbm3(Pn*1.5, 2, seed + 8))
+    base = once('soot', lambda: black_metal(d, (20, 18, 18))*(0.85 + 0.3*fbm3(Pn*3, 3, seed + 6))[:, None])
+    crack = once('crack', lambda: (1 - sstep(0.008, 0.025, np.abs(fbm3(Pn*5, 4, seed + 7) - 0.5)))*sstep(0.45, 0.65, fbm3(Pn*1.5, 2, seed + 8)))
     if phase is not None:   # embers breathe, each patch in its own rhythm
-        crack = crack*(0.70 + 0.30*np.sin(2*np.pi*(phase + fbm3(Pn*0.8, 2, seed + 9)*2)))
+        crack = crack*(0.70 + 0.30*np.sin(2*np.pi*(phase + once('breath', lambda: fbm3(Pn*0.8, 2, seed + 9))*2)))
     base = base*(1 - crack[:, None]) + np.array([230, 70, 10], np.float32)*crack[:, None]*0.85
     # scorched halo just outside the flames
     halo = sstep(0.38, 0.50, fire)*(1 - edge)
